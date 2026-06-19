@@ -5,7 +5,7 @@
 
 import React, { useState } from 'react';
 import { Case } from '../types';
-import { Printer, X, FileText, Check, Copy } from 'lucide-react';
+import { Printer, X, FileText, Check, Copy, Download } from 'lucide-react';
 
 interface PrintCaseModalProps {
   caseItem: Case;
@@ -26,6 +26,49 @@ export default function PrintCaseModal({ caseItem, isRtl, onClose }: PrintCaseMo
   // Trigger print
   const handlePrint = () => {
     window.print();
+  };
+
+  const handleDownloadDocument = () => {
+    const textStr = `
+=========================================
+${isRtl ? 'مضبطة ومذكرة دفاع وقائع قانونية' : 'Legal Petition - Case Summary'}
+${isRtl ? 'صادرة من منصة روافد الرقمية' : 'Generated via Rawafed Intelligent Legal Tech'}
+=========================================
+${isRtl ? 'المكتب الاستشاري والتاريخ:' : 'Legal Chamber & Date:'} ${institutionName} | ${currentDate}
+${isRtl ? 'بوابة العدالة الرقمية - روافد' : 'Rawafed Digital Justice Access'}
+-----------------------------------------
+${isRtl ? 'اسم وموضوع الدعوى والخصومة:' : 'Case Title / Claim:'} ${caseItem.title}
+${isRtl ? 'رقم قيد الجدول بالمجمع:' : 'Court Case Number:'} ${caseItem.number}
+${isRtl ? 'المحكمة الموطئ لها الخصام:' : 'Competent Court:'} ${caseItem.court}
+${isRtl ? 'الصفة القانونية والموكل:' : 'Client Name:'} ${caseItem.clientName}
+${isRtl ? 'المستشار القانوني المكلف:' : 'Assigned Attorney:'} ${caseItem.lawyerName}
+${isRtl ? 'درجة التقاضي:' : 'Litigation Stage:'} ${caseItem.stage}
+${isRtl ? 'تاريخ الجلسة القضائية المقررة:' : 'Upcoming Hearing Date:'} ${caseItem.nextHearingDate || (isRtl ? 'غير محددة' : 'Not set')}
+-----------------------------------------
+${isRtl ? 'التدابير الممنهجة والدفوع والطلبات المستندة:' : 'Substantive Facts, Narratives & Defense Claims:'}
+-----------------------------------------
+${editableNotes}
+
+-----------------------------------------
+${isRtl ? 'البيان المالي المرفق ومصاريف المجمع:' : 'Retainer & Financial Statement:'}
+- ${isRtl ? 'أتعاب الموكل المبرمة للمكتب:' : 'Concluded Legal Retainer Fee:'} EGP ${caseItem.fees?.toLocaleString() || '0'}
+- ${isRtl ? 'الرسوم ومصاريف المجمع الإدارية:' : 'Documented Expenses & Court Fees:'} EGP ${caseItem.expenses?.toLocaleString() || '0'}
+
+-----------------------------------------
+${isRtl ? 'توقيع المحامي الموكل والمحضر:' : 'Attorney Signoff:'} 
+..................................................
+${isRtl ? 'تأشيرة مكتب الاستشارة ورئيس النيابة:' : 'Consulate Registrar Stamp:'} 
+..................................................
+`;
+    const blob = new Blob([textStr], { type: 'text/plain;charset=utf-8' });
+    const url = URL.createObjectURL(blob);
+    const link = document.createElement('a');
+    link.href = url;
+    link.download = `${caseItem.title.replace(/\s+/g, '_')}_legal_memo.txt`;
+    document.body.appendChild(link);
+    link.click();
+    document.body.removeChild(link);
+    URL.revokeObjectURL(url);
   };
 
   const handleCopyText = () => {
@@ -120,17 +163,25 @@ ${editableNotes}
               className="w-full bg-white border border-slate-200 rounded-lg px-3 py-1.5 font-semibold text-slate-800 focus:outline-[#0B1F3A]"
             />
           </div>
-          <div className="flex items-end justify-end gap-2.5 pt-2">
+          <div className="flex items-end justify-end gap-2.5 pt-2 flex-wrap sm:flex-nowrap">
             <button
               onClick={handleCopyText}
-              className="px-4 py-2 border border-slate-200 bg-white hover:bg-slate-100 text-slate-700 rounded-lg font-bold flex items-center gap-1.5 transition-all cursor-pointer"
+              className="px-4 py-2 border border-slate-200 bg-white hover:bg-slate-100 text-slate-700 rounded-lg font-bold flex items-center gap-1.5 transition-all cursor-pointer text-xs"
             >
               {copied ? <Check size={14} className="text-emerald-600" /> : <Copy size={14} />}
               <span>{copied ? (isRtl ? 'تم نسخ النص' : 'Copied') : (isRtl ? 'نسخ المقال كمتن' : 'Copy Text')}</span>
             </button>
             <button
+              onClick={handleDownloadDocument}
+              className="px-4 py-2 border border-slate-200 bg-white hover:bg-slate-100 text-slate-700 rounded-lg font-bold flex items-center gap-1.5 transition-all cursor-pointer text-xs"
+              title={isRtl ? "تحميل المسودة كملف نصي مستقل" : "Download as raw text format"}
+            >
+              <Download size={14} />
+              <span>{isRtl ? 'تنزيل اللائحة (TXT)' : 'Download (TXT)'}</span>
+            </button>
+            <button
               onClick={handlePrint}
-              className="px-5 py-2 bg-[#C8A24A] hover:bg-[#b08b3e] text-slate-950 font-bold rounded-lg flex items-center gap-1.5 shadow-xs transition-all cursor-pointer"
+              className="px-5 py-2 bg-[#C8A24A] hover:bg-[#b08b3e] text-slate-950 font-bold rounded-lg flex items-center gap-1.5 shadow-xs transition-all cursor-pointer text-xs shrink-0"
             >
               <Printer size={14} />
               <span>{isRtl ? 'بدء الطباعة وحفظ PDF' : 'Print & Export to PDF'}</span>
@@ -280,6 +331,13 @@ ${editableNotes}
             className="px-4 py-2 bg-white border border-slate-200 hover:bg-slate-100 text-slate-600 rounded-lg text-xs font-bold transition-colors cursor-pointer"
           >
             {isRtl ? 'إغلاق النوافذ' : 'Close Sandbox'}
+          </button>
+          <button
+            onClick={handleDownloadDocument}
+            className="px-4 py-2 bg-amber-500 hover:bg-amber-600 text-slate-950 text-xs font-bold rounded-lg transition-all flex items-center gap-1.5 cursor-pointer"
+          >
+            <Download size={13} />
+            <span>{isRtl ? 'تنزيل اللائحة (TXT)' : 'Download (TXT)'}</span>
           </button>
           <button
             onClick={handlePrint}

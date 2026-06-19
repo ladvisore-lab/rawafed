@@ -44,6 +44,7 @@ export default function CaseManagement({ isRtl, onAddLog }: CaseManagementProps)
   const [showCaseForm, setShowCaseForm] = useState(false);
   const [editingCaseId, setEditingCaseId] = useState<string | null>(null);
   const [printCaseItem, setPrintCaseItem] = useState<Case | null>(null);
+  const [caseToDelete, setCaseToDelete] = useState<{ id: string; title: string } | null>(null);
   const [caseTitle, setCaseTitle] = useState('');
   const [clientName, setClientName] = useState('');
   const [court, setCourt] = useState('');
@@ -106,24 +107,24 @@ export default function CaseManagement({ isRtl, onAddLog }: CaseManagementProps)
     setShowCaseForm(true);
   };
 
-  const handleDeleteCase = async (id: string, title: string) => {
-    const confirmed = window.confirm(
-      isRtl 
-        ? `هل أنت متأكد من رغبتك في حذف ملف القضية "${title}" نهائياً من سجلات روافد؟` 
-        : `Are you sure you want to permanently delete case file "${title}"?`
-    );
-    if (!confirmed) return;
+  const handleDeleteCase = (id: string, title: string) => {
+    setCaseToDelete({ id, title });
+  };
 
+  const confirmDeleteCase = async () => {
+    if (!caseToDelete) return;
     try {
-      const success = await apiDeleteCase(id);
+      const success = await apiDeleteCase(caseToDelete.id);
       if (success) {
         if (onAddLog) {
-          onAddLog(`Lawyer deleted Case: "${title}"`);
+          onAddLog(`Lawyer deleted Case: "${caseToDelete.title}"`);
         }
         loadData();
       }
     } catch (err) {
       console.error(err);
+    } finally {
+      setCaseToDelete(null);
     }
   };
 
@@ -782,6 +783,35 @@ export default function CaseManagement({ isRtl, onAddLog }: CaseManagementProps)
           isRtl={isRtl}
           onClose={() => setPrintCaseItem(null)}
         />
+      )}
+
+      {caseToDelete && (
+        <div className="fixed inset-0 z-50 bg-slate-900/60 backdrop-blur-xs flex items-center justify-center p-4 font-sans text-right" id="delete-case-modal">
+          <div className="bg-white rounded-2xl max-w-md w-full p-6 shadow-2xl border border-slate-100 animate-in fade-in zoom-in-95 duration-200">
+            <h3 className="font-bold text-slate-900 text-base mb-2">
+              {isRtl ? 'تأكيد حذف ملف القضية' : 'Confirm Case File Deletion'}
+            </h3>
+            <p className="text-xs text-slate-500 mb-6 leading-relaxed">
+              {isRtl 
+                ? `هل أنت متأكد من رغبتك في حذف ملف القضية "${caseToDelete.title}" نهائياً من سجلات بوابة روافد؟ لا يمكن استرجاع هذا الملف بعد الحذف.` 
+                : `Are you sure you want to permanently delete case file "${caseToDelete.title}" from Rawafed records? This action cannot be undone.`}
+            </p>
+            <div className="flex justify-end gap-3 font-semibold select-none">
+              <button
+                onClick={() => setCaseToDelete(null)}
+                className="px-4 py-2 border border-slate-200 hover:bg-slate-50 text-slate-500 rounded-lg text-xs cursor-pointer"
+              >
+                {isRtl ? 'الغاء' : 'Cancel'}
+              </button>
+              <button
+                onClick={confirmDeleteCase}
+                className="px-5 py-2 bg-rose-600 hover:bg-rose-700 text-white rounded-lg text-xs shadow-sm cursor-pointer"
+              >
+                {isRtl ? 'حذف نهائي' : 'Confirm Delete'}
+              </button>
+            </div>
+          </div>
+        </div>
       )}
     </div>
   );
