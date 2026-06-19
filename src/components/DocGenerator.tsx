@@ -18,11 +18,14 @@ import {
   CheckCheck,
   Printer,
   ChevronRight,
-  Sparkle
+  Sparkle,
+  CloudUpload
 } from 'lucide-react';
 import { DraftDocument } from '../types';
 import { DOCUMENT_TEMPLATES } from '../data';
 import { apiGenerateContract, apiSaveDraft, apiFetchDrafts } from '../api';
+import { getAccessToken, googleSignIn } from '../lib/googleAuth';
+import { uploadFileToDrive } from '../lib/googleDrive';
 
 interface DocGeneratorProps {
   isRtl: boolean;
@@ -44,6 +47,51 @@ export default function DocGenerator({ isRtl, onAddLog }: DocGeneratorProps) {
   const [draftsSearch, setDraftsSearch] = useState('');
   const [currentTab, setCurrentTab] = useState<'create' | 'history'>('create');
   const [selectedSavedDraft, setSelectedSavedDraft] = useState<DraftDocument | null>(null);
+
+  const [isSavingToDrive, setIsSavingToDrive] = useState(false);
+  const [driveSuccess, setDriveSuccess] = useState(false);
+
+  const handleExportToGoogleDrive = async () => {
+    if (!draftedContent) return;
+    setIsSavingToDrive(true);
+    setDriveSuccess(false);
+    try {
+      let activeToken = await getAccessToken();
+      if (!activeToken) {
+        if (onAddLog) {
+          onAddLog('No cached Google Drive session. Prompting secure connection popup.');
+        }
+        const authRes = await googleSignIn();
+        if (authRes) {
+          activeToken = authRes.accessToken;
+        }
+      }
+      
+      if (!activeToken) {
+        throw new Error(isRtl ? 'تم إلغاء عملية تسجيل الدخول الآمن' : 'Sign in process was not authorized');
+      }
+
+      const fileName = documentTitle.trim() ? (documentTitle.endsWith('.txt') ? documentTitle : `${documentTitle}.txt`) : `عقد_جاهز_${Date.now()}.txt`;
+      if (onAddLog) {
+        onAddLog(`Initiating multipart upload for: "${fileName}" directly onto user's Google Drive.`);
+      }
+
+      await uploadFileToDrive(activeToken, fileName, draftedContent, 'text/plain');
+      setDriveSuccess(true);
+      if (onAddLog) {
+        onAddLog(`Draft successfully exported and saved in Google Drive folders!`);
+      }
+      setTimeout(() => setDriveSuccess(false), 4000);
+    } catch (err: any) {
+      console.error(err);
+      alert(isRtl 
+        ? `عذراً، فشل تصدير المستند لقوقل درايف: ${err.message || err}` 
+        : `Could not export to Google Drive: ${err.message || err}`
+      );
+    } finally {
+      setIsSavingToDrive(false);
+    }
+  };
 
   useEffect(() => {
     loadSavedDrafts();
@@ -334,6 +382,25 @@ export default function DocGenerator({ isRtl, onAddLog }: DocGeneratorProps) {
                         >
                           <Printer size={14} />
                           <span className="hidden sm:inline">{isRtl ? 'طباعة' : 'Print'}</span>
+                        </button>
+                        <button
+                          onClick={handleExportToGoogleDrive}
+                          disabled={isSavingToDrive}
+                          className={`p-1.5 rounded-md transition-all text-xs font-sans flex items-center gap-1.5 cursor-pointer border border-transparent ${
+                            driveSuccess 
+                              ? 'bg-emerald-600 text-white' 
+                              : 'bg-gradient-to-r from-sky-600 to-[#0B1F3A] text-white hover:from-sky-700 hover:to-slate-900'
+                          } disabled:opacity-50`}
+                          title={isRtl ? 'حفظ ومزامنة فورية بقوقل درايف' : 'Instant Save & Sync to Google Drive'}
+                        >
+                          {driveSuccess ? <CheckCheck size={14} className="text-white" /> : <CloudUpload size={14} />}
+                          <span className="hidden sm:inline">
+                            {isSavingToDrive 
+                              ? (isRtl ? 'جاري النقل...' : 'Syncing...') 
+                              : driveSuccess 
+                                ? (isRtl ? 'تم بدرايف' : 'Saved to Drive') 
+                                : (isRtl ? 'تصدير لدرايف' : 'To Drive')}
+                          </span>
                         </button>
                         <button
                           onClick={handleSaveDraft}

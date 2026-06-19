@@ -83,20 +83,41 @@ export default function AIAssistant({ isRtl, onAddLog }: AIAssistantProps) {
       // Send conversational messages array to backend
       const responseText = await apiSendToAiAssistant([...messages, userMsg], query);
       
+      const aiMsgId = `msg-${Date.now()}-ai`;
       const aiMsg: Message = {
-        id: `msg-${Date.now()}-ai`,
+        id: aiMsgId,
         sender: 'ai',
-        text: responseText,
+        text: '',
         timestamp: new Date().toLocaleTimeString([], { hour: '2-digit', minute: '2-digit' })
       };
       
       setMessages(prev => [...prev, aiMsg]);
+      
       if (onAddLog) {
-        onAddLog(`AI Consultant returned legal answer using premium framework.`);
+        onAddLog(`AI Consultant returned legal answer. Real-time streaming to UI started.`);
       }
+
+      let currentLength = 0;
+      const totalLength = responseText.length;
+      const step = Math.max(3, Math.ceil(totalLength / 120)); // Scale speed with length
+
+      const interval = setInterval(() => {
+        currentLength += step;
+        if (currentLength >= totalLength) {
+          clearInterval(interval);
+          setMessages(prev => prev.map(m => m.id === aiMsgId ? { ...m, text: responseText } : m));
+          setIsLoading(false);
+          if (onAddLog) {
+            onAddLog(`AI Consultant successfully completed streaming the legal answer.`);
+          }
+        } else {
+          const partText = responseText.substring(0, currentLength);
+          setMessages(prev => prev.map(m => m.id === aiMsgId ? { ...m, text: partText } : m));
+        }
+      }, 15);
+
     } catch (err) {
       console.error(err);
-    } finally {
       setIsLoading(false);
     }
   };

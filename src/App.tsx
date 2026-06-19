@@ -23,7 +23,8 @@ import {
   User,
   ExternalLink,
   Info,
-  ChevronDown
+  ChevronDown,
+  Folder
 } from 'lucide-react';
 
 // Import our custom modular modules
@@ -33,10 +34,11 @@ import DocGenerator from './components/DocGenerator';
 import CaseManagement from './components/CaseManagement';
 import ClientPortal from './components/ClientPortal';
 import CompanyServices from './components/CompanyServices';
+import GoogleDriveHub from './components/GoogleDriveHub';
 
 export default function App() {
   const [isRtl, setIsRtl] = useState(true);
-  const [activeTab, setActiveTab] = useState<'assistant' | 'library' | 'generator' | 'cases' | 'portal' | 'corporate'>('assistant');
+  const [activeTab, setActiveTab] = useState<'assistant' | 'library' | 'generator' | 'cases' | 'portal' | 'corporate' | 'drive'>('assistant');
   const [userRole, setUserRole] = useState<'lawyer' | 'client' | 'guest'>('lawyer');
   const [showLogs, setShowLogs] = useState(false);
   const [actionLogs, setActionLogs] = useState<string[]>([
@@ -45,6 +47,20 @@ export default function App() {
     'تثبيت قواعد محاكاة الذكاء الاصطناعي بنجاح.'
   ]);
   const [showRoleDropdown, setShowRoleDropdown] = useState(false);
+
+  // States to pass imported document from Google Drive to Client Portal
+  const [importedText, setImportedText] = useState('');
+  const [importedName, setImportedName] = useState('');
+
+  const handleSelectForReview = (content: string, fileName: string) => {
+    setImportedText(content);
+    setImportedName(fileName);
+    setActiveTab('portal'); // Swap view to Portal
+    addActionLog(isRtl 
+      ? `تم استيراد المستند "${fileName}" من قوقل درايف. جاري التوجيه للفاحص الذكي...` 
+      : `Imported "${fileName}" from Google Drive. Swapped viewport to AI Auditor.`
+    );
+  };
 
   // Quick helper to append a log action for user visualization
   const addActionLog = (logText: string) => {
@@ -69,6 +85,7 @@ export default function App() {
     tabCases: isRtl ? 'إدارة القضايا واللوائح' : 'Lawyer Case ERP',
     tabPortal: isRtl ? 'بوابة الموكل وفاحص الثغرات' : 'Client Portal & Audit',
     tabCorporate: isRtl ? 'مركز تأسيس الشركات' : 'Corporate Hub',
+    tabDrive: isRtl ? 'ملفات قوقل درايف السحابية' : 'Google Drive Suite',
 
     welcomeHeader: isRtl 
       ? 'أهلاً بك في روافد الرقمية' 
@@ -202,6 +219,18 @@ export default function App() {
             <Building2 size={15} className="text-[#C8A24A]" />
             <span>{t.tabCorporate}</span>
           </button>
+
+          <button
+            onClick={() => setActiveTab('drive')}
+            className={`text-xs font-bold px-3.5 py-2.5 rounded-lg flex items-center gap-1.5 transition-colors cursor-pointer ${
+              activeTab === 'drive' 
+                ? 'bg-[#0B1F3A] text-[#C8A24A] shadow-xs' 
+                : 'text-slate-600 hover:text-[#0B1F3A] hover:bg-slate-50'
+            }`}
+          >
+            <Folder size={15} className="text-[#C8A24A]" />
+            <span>{t.tabDrive}</span>
+          </button>
         </nav>
 
         {/* Action controls & Sandbox Switcher */}
@@ -324,6 +353,12 @@ export default function App() {
         >
           {t.tabCorporate}
         </button>
+        <button
+          onClick={() => setActiveTab('drive')}
+          className={`text-[11px] font-bold px-3 py-2 rounded-lg shrink-0 ${activeTab === 'drive' ? 'bg-[#0B1F3A] text-[#C8A24A]' : 'bg-slate-50 text-slate-600'}`}
+        >
+          {t.tabDrive}
+        </button>
       </div>
 
       {/* Main Container Workspace */}
@@ -380,11 +415,28 @@ export default function App() {
           )}
 
           {activeTab === 'portal' && (
-            <ClientPortal isRtl={isRtl} onAddLog={addActionLog} />
+            <ClientPortal 
+              isRtl={isRtl} 
+              onAddLog={addActionLog} 
+              initialImportedText={importedText}
+              initialImportedName={importedName}
+              onClearInitialImport={() => {
+                setImportedText('');
+                setImportedName('');
+              }}
+            />
           )}
 
           {activeTab === 'corporate' && (
             <CompanyServices isRtl={isRtl} onAddLog={addActionLog} />
+          )}
+
+          {activeTab === 'drive' && (
+            <GoogleDriveHub 
+              isRtl={isRtl} 
+              onAddLog={addActionLog} 
+              onSelectForReview={handleSelectForReview} 
+            />
           )}
         </div>
       </main>

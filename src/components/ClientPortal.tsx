@@ -36,9 +36,18 @@ import { apiReviewLegalDocument, apiSaveBooking, apiFetchBookings, apiFetchCases
 interface ClientPortalProps {
   isRtl: boolean;
   onAddLog?: (log: string) => void;
+  initialImportedText?: string;
+  initialImportedName?: string;
+  onClearInitialImport?: () => void;
 }
 
-export default function ClientPortal({ isRtl, onAddLog }: ClientPortalProps) {
+export default function ClientPortal({ 
+  isRtl, 
+  onAddLog,
+  initialImportedText,
+  initialImportedName,
+  onClearInitialImport
+}: ClientPortalProps) {
   const [activeCases, setActiveCases] = useState<Case[]>([]);
   const [bookings, setBookings] = useState<Consultation[]>([]);
   
@@ -48,6 +57,49 @@ export default function ClientPortal({ isRtl, onAddLog }: ClientPortalProps) {
   const [pastedText, setPastedText] = useState('');
   const [isReviewing, setIsReviewing] = useState(false);
   const [reviewResult, setReviewResult] = useState<CustomReviewResult | null>(null);
+
+  // Auto-review when document is imported from Google Drive
+  useEffect(() => {
+    if (initialImportedText) {
+      setPastedText(initialImportedText);
+      const fakeFile = { name: initialImportedName || 'Google Drive Doc' } as File;
+      setUploadedFile(fakeFile);
+      
+      const autoReview = async () => {
+        setIsReviewing(true);
+        setReviewResult(null);
+        if (onAddLog) {
+          onAddLog(`Initiating auto AI review for Google Drive imported document: "${initialImportedName}"`);
+        }
+        try {
+          const result = await apiReviewLegalDocument(initialImportedName || 'Google Drive Doc', initialImportedText);
+          setReviewResult(result);
+          
+          const newAudit = {
+            id: String(Date.now()),
+            fileName: initialImportedName || 'Google Drive Doc',
+            timestamp: new Date().toLocaleString(isRtl ? 'ar-EG' : 'en-US', { 
+              hour: '2-digit', 
+              minute: '2-digit', 
+              day: 'numeric', 
+              month: 'short' 
+            }),
+            result,
+            content: initialImportedText
+          };
+          setReviewHistory(prev => [newAudit, ...prev]);
+        } catch (err: any) {
+          console.error(err);
+        } finally {
+          setIsReviewing(false);
+          if (onClearInitialImport) {
+            onClearInitialImport();
+          }
+        }
+      };
+      autoReview();
+    }
+  }, [initialImportedText, initialImportedName]);
 
   // AI Review Custom States
   const [showAnalysisSidebar, setShowAnalysisSidebar] = useState(false);
