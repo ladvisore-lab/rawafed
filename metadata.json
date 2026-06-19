@@ -1,0 +1,6 @@
+{
+  "name": "Rawafed Legal Platform",
+  "description": "منصة روافد القانونية - منصة قانونية ذكية متكاملة تقدم الاستشارات القانونية المدعومة بالذكاء الاصطناعي، وإدارة القضايا والمكتبة القانونية المصرية.",
+  "requestFramePermissions": [],
+  "majorCapabilities": ["MAJOR_CAPABILITY_SERVER_SIDE_GEMINI_API"]
+}
