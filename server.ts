@@ -92,30 +92,56 @@ app.get("/api/cases", (req, res) => {
 });
 
 app.post("/api/cases", (req, res) => {
-  const newCase: Case = {
-    id: req.body.id || `case-${Date.now()}`,
-    title: req.body.title || "قضية جديدة غير مسماة",
-    clientName: req.body.clientName || "غير محدد",
-    court: req.body.court || "المحكمة المختصة",
-    number: req.body.number || "قيد الفرع",
-    stage: req.body.stage || "ابتدائية",
-    nextHearingDate: req.body.nextHearingDate || "",
-    description: req.body.description || "",
-    status: req.body.status || "active",
-    type: req.body.type || "عام",
-    lawyerName: req.body.lawyerName || "المستشار العام",
-    expenses: Number(req.body.expenses) || 0,
-    fees: Number(req.body.fees) || 0
-  };
+  const existingIndex = req.body.id ? dbCases.findIndex(c => c.id === req.body.id) : -1;
   
-  // Update or insert implementation
-  const index = dbCases.findIndex(c => c.id === newCase.id);
-  if (index !== -1) {
-    dbCases[index] = { ...dbCases[index], ...newCase };
-    res.json(dbCases[index]);
+  if (existingIndex !== -1) {
+    const existingCase = dbCases[existingIndex];
+    const updatedCase: Case = {
+      ...existingCase,
+      title: req.body.title !== undefined ? req.body.title : existingCase.title,
+      clientName: req.body.clientName !== undefined ? req.body.clientName : existingCase.clientName,
+      court: req.body.court !== undefined ? req.body.court : existingCase.court,
+      number: req.body.number !== undefined ? req.body.number : existingCase.number,
+      stage: req.body.stage !== undefined ? req.body.stage : existingCase.stage,
+      nextHearingDate: req.body.nextHearingDate !== undefined ? req.body.nextHearingDate : existingCase.nextHearingDate,
+      description: req.body.description !== undefined ? req.body.description : existingCase.description,
+      status: req.body.status !== undefined ? req.body.status : existingCase.status,
+      type: req.body.type !== undefined ? req.body.type : existingCase.type,
+      lawyerName: req.body.lawyerName !== undefined ? req.body.lawyerName : existingCase.lawyerName,
+      expenses: req.body.expenses !== undefined ? Number(req.body.expenses) : existingCase.expenses,
+      fees: req.body.fees !== undefined ? Number(req.body.fees) : existingCase.fees
+    };
+    dbCases[existingIndex] = updatedCase;
+    res.json(updatedCase);
   } else {
+    const newCase: Case = {
+      id: req.body.id || `case-${Date.now()}`,
+      title: req.body.title || "قضية جديدة غير مسماة",
+      clientName: req.body.clientName || "غير محدد",
+      court: req.body.court || "المحكمة المختصة",
+      number: req.body.number || "قيد الفرع",
+      stage: req.body.stage || "ابتدائية",
+      nextHearingDate: req.body.nextHearingDate || "",
+      description: req.body.description || "",
+      status: req.body.status || "active",
+      type: req.body.type || "عام",
+      lawyerName: req.body.lawyerName || "المستشار العام",
+      expenses: Number(req.body.expenses) || 0,
+      fees: Number(req.body.fees) || 0
+    };
     dbCases.push(newCase);
     res.json(newCase);
+  }
+});
+
+app.delete("/api/cases/:id", (req, res) => {
+  const { id } = req.params;
+  const index = dbCases.findIndex(c => c.id === id);
+  if (index !== -1) {
+    dbCases.splice(index, 1);
+    res.json({ success: true, id });
+  } else {
+    res.status(404).json({ error: "Case not found" });
   }
 });
 

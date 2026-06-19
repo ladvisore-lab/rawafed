@@ -33,6 +33,21 @@ export async function apiSaveCase(kase: Partial<Case>): Promise<Case | null> {
   }
 }
 
+// Delete a case from backend
+export async function apiDeleteCase(id: string): Promise<boolean> {
+  try {
+    const res = await fetch(`/api/cases/${id}`, {
+      method: 'DELETE'
+    });
+    if (!res.ok) throw new Error('Failed to delete case');
+    const data = await res.json();
+    return !!data.success;
+  } catch (err) {
+    console.error(err);
+    return false;
+  }
+}
+
 // Fetch hearings from backend
 export async function apiFetchHearings(): Promise<Hearing[]> {
   try {

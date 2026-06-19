@@ -21,10 +21,13 @@ import {
   User,
   Activity,
   Award,
-  BookOpen
+  BookOpen,
+  Edit,
+  Printer
 } from 'lucide-react';
 import { Case, Hearing } from '../types';
-import { apiFetchCases, apiSaveCase, apiFetchHearings, apiSaveHearing } from '../api';
+import { apiFetchCases, apiSaveCase, apiFetchHearings, apiSaveHearing, apiDeleteCase } from '../api';
+import PrintCaseModal from './PrintCaseModal';
 
 interface CaseManagementProps {
   isRtl: boolean;
@@ -39,6 +42,8 @@ export default function CaseManagement({ isRtl, onAddLog }: CaseManagementProps)
 
   // Modal to Add/Edit Case
   const [showCaseForm, setShowCaseForm] = useState(false);
+  const [editingCaseId, setEditingCaseId] = useState<string | null>(null);
+  const [printCaseItem, setPrintCaseItem] = useState<Case | null>(null);
   const [caseTitle, setCaseTitle] = useState('');
   const [clientName, setClientName] = useState('');
   const [court, setCourt] = useState('');
@@ -69,6 +74,59 @@ export default function CaseManagement({ isRtl, onAddLog }: CaseManagementProps)
     setHearings(fetchedHearings);
   };
 
+  const handleOpenCreateCase = () => {
+    setEditingCaseId(null);
+    setCaseTitle('');
+    setClientName('');
+    setCourt('');
+    setCaseNum('');
+    setCaseStage('ابتدائية');
+    setNextHearingDate('');
+    setDescription('');
+    setFees('');
+    setExpenses('');
+    setCaseType('عام');
+    setLawyerName('الأستاذ أحمد فوزي');
+    setShowCaseForm(true);
+  };
+
+  const handleOpenEditCase = (c: Case) => {
+    setEditingCaseId(c.id);
+    setCaseTitle(c.title || '');
+    setClientName(c.clientName || '');
+    setCourt(c.court || '');
+    setCaseNum(c.number || '');
+    setCaseStage(c.stage || 'ابتدائية');
+    setNextHearingDate(c.nextHearingDate || '');
+    setDescription(c.description || '');
+    setFees(c.fees?.toString() || '');
+    setExpenses(c.expenses?.toString() || '');
+    setCaseType(c.type || 'عام');
+    setLawyerName(c.lawyerName || 'الأستاذ أحمد فوزي');
+    setShowCaseForm(true);
+  };
+
+  const handleDeleteCase = async (id: string, title: string) => {
+    const confirmed = window.confirm(
+      isRtl 
+        ? `هل أنت متأكد من رغبتك في حذف ملف القضية "${title}" نهائياً من سجلات روافد؟` 
+        : `Are you sure you want to permanently delete case file "${title}"?`
+    );
+    if (!confirmed) return;
+
+    try {
+      const success = await apiDeleteCase(id);
+      if (success) {
+        if (onAddLog) {
+          onAddLog(`Lawyer deleted Case: "${title}"`);
+        }
+        loadData();
+      }
+    } catch (err) {
+      console.error(err);
+    }
+  };
+
   const handleCreateCase = async (e: React.FormEvent) => {
     e.preventDefault();
     if (!caseTitle || !clientName) return;
@@ -88,13 +146,22 @@ export default function CaseManagement({ isRtl, onAddLog }: CaseManagementProps)
       status: 'active'
     };
 
+    if (editingCaseId) {
+      newCasePayload.id = editingCaseId;
+    }
+
     try {
       const saved = await apiSaveCase(newCasePayload);
       if (saved) {
         if (onAddLog) {
-          onAddLog(`Lawyer logged new Case: "${caseTitle}" for client "${clientName}"`);
+          if (editingCaseId) {
+            onAddLog(`Lawyer updated Case ID "${editingCaseId}": "${caseTitle}"`);
+          } else {
+            onAddLog(`Lawyer logged new Case: "${caseTitle}" for client "${clientName}"`);
+          }
         }
         setShowCaseForm(false);
+        setEditingCaseId(null);
         // Clear inputs
         setCaseTitle('');
         setClientName('');
@@ -282,7 +349,7 @@ export default function CaseManagement({ isRtl, onAddLog }: CaseManagementProps)
           </button>
           
           <button
-            onClick={() => setShowCaseForm(true)}
+            onClick={handleOpenCreateCase}
             className="bg-[#0B1F3A] hover:bg-[#C8A24A] text-white text-xs font-bold px-4 py-2.5 rounded-lg flex items-center gap-1.5 shadow-md transition-all cursor-pointer"
           >
             <Plus size={15} />
@@ -318,30 +385,56 @@ export default function CaseManagement({ isRtl, onAddLog }: CaseManagementProps)
                       </span>
                     </div>
 
-                    <h5 className="font-bold text-slate-900 text-sm leading-snug line-clamp-2 mb-2 font-sans hover:text-[#0B1F3A] transition-colors">
+                    <h5 className="font-bold text-slate-900 text-sm leading-snug line-clamp-2 mb-1 font-sans hover:text-[#0B1F3A] transition-colors">
                       {c.title}
                     </h5>
+
+                    {c.nextHearingDate ? (
+                      <div className="mt-2 mb-3 bg-amber-500/5 border border-amber-500/10 text-[#C8A24A] text-[11px] font-bold px-3 py-1.5 rounded-lg flex items-center gap-1.5 w-fit font-sans">
+                        <Calendar size={12} />
+                        <span>{isRtl ? `الجلسة القادمة: ${c.nextHearingDate}` : `Next Hearing: ${c.nextHearingDate}`}</span>
+                      </div>
+                    ) : (
+                      <div className="mt-2 mb-3 bg-slate-50 border border-slate-100 text-slate-400 text-[10.5px] px-3 py-1 rounded-lg flex items-center gap-1.5 w-fit font-sans">
+                        <Clock size={11} />
+                        <span>{isRtl ? 'بلا جلسات مجدولة' : 'No upcoming date'}</span>
+                      </div>
+                    )}
 
                     <p className="text-xs text-slate-500 line-clamp-3 leading-relaxed mb-4">
                       {c.description}
                     </p>
                   </div>
 
-                  <div className="border-t border-slate-50 pt-3 mt-2 flex items-center justify-between text-xs text-slate-400 font-sans">
+                  <div className="border-t border-slate-100 pt-3 mt-2 flex items-center justify-between text-xs text-slate-400 font-sans">
                     <div className="flex items-center gap-1">
                       <User size={12} className="text-[#C8A24A]" />
                       <span className="text-slate-600 font-semibold">{c.clientName}</span>
                     </div>
-                    {c.nextHearingDate ? (
-                      <div className="text-[#C8A24A] font-bold flex items-center gap-1">
-                        <Calendar size={12} />
-                        <span>{c.nextHearingDate}</span>
-                      </div>
-                    ) : (
-                      <span className="text-[10px] bg-slate-50 text-slate-400 px-1.5 py-0.5 rounded">
-                        {isRtl ? 'بلا جلسات قريبة' : 'No upcoming date'}
-                      </span>
-                    )}
+                    
+                    <div className="flex items-center gap-2">
+                      <button
+                        onClick={() => setPrintCaseItem(c)}
+                        title={isRtl ? "تصدير وطباعة تفاصيل القضية والمذكرة (PDF)" : "Print & Export Litigation Details to PDF"}
+                        className="p-1.5 bg-slate-50 hover:bg-amber-50 text-slate-600 hover:text-[#C8A24A] rounded transition-all cursor-pointer"
+                      >
+                        <Printer size={12} />
+                      </button>
+                      <button
+                        onClick={() => handleOpenEditCase(c)}
+                        title={isRtl ? "تعديل القضية" : "Edit Case"}
+                        className="p-1.5 bg-slate-50 hover:bg-[#0B1F3A]/10 text-slate-600 hover:text-[#0B1F3A] rounded transition-all cursor-pointer"
+                      >
+                        <Edit size={12} />
+                      </button>
+                      <button
+                        onClick={() => handleDeleteCase(c.id, c.title)}
+                        title={isRtl ? "حذف القضية" : "Delete Case"}
+                        className="p-1.5 bg-slate-50 hover:bg-rose-50 text-slate-600 hover:text-rose-600 rounded transition-all cursor-pointer"
+                      >
+                        <Trash2 size={12} />
+                      </button>
+                    </div>
                   </div>
                 </div>
               ))
@@ -402,10 +495,15 @@ export default function CaseManagement({ isRtl, onAddLog }: CaseManagementProps)
             <div className="px-6 py-4 bg-[#0B1F3A] text-white flex justify-between items-center shrink-0">
               <h3 className="font-bold text-base flex items-center gap-2">
                 <PlusCircle size={18} className="text-[#C8A24A]" />
-                {isRtl ? 'فتح وتأسيس ملف قضية ساري' : 'Establish New Litigation File'}
+                {editingCaseId 
+                  ? (isRtl ? 'تعديل وتحديث ملف قضية قائمة' : 'Edit & Update Litigation File') 
+                  : (isRtl ? 'فتح وتأسيس ملف قضية ساري' : 'Establish New Litigation File')}
               </h3>
               <button 
-                onClick={() => setShowCaseForm(false)}
+                onClick={() => {
+                  setShowCaseForm(false);
+                  setEditingCaseId(null);
+                }}
                 className="text-slate-300 hover:text-white rounded-lg p-1 hover:bg-slate-800 transition-colors cursor-pointer"
               >
                 ×
@@ -559,7 +657,10 @@ export default function CaseManagement({ isRtl, onAddLog }: CaseManagementProps)
               <div className="flex justify-end gap-3 pt-4 border-t border-slate-100 shrink-0">
                 <button
                   type="button"
-                  onClick={() => setShowCaseForm(false)}
+                  onClick={() => {
+                    setShowCaseForm(false);
+                    setEditingCaseId(null);
+                  }}
                   className="px-4 py-2 border border-slate-200 rounded-lg text-slate-500 hover:bg-slate-50 text-xs font-semibold cursor-pointer"
                 >
                   {isRtl ? 'تراجع' : 'Cancel'}
@@ -568,7 +669,9 @@ export default function CaseManagement({ isRtl, onAddLog }: CaseManagementProps)
                   type="submit"
                   className="px-5 py-2 bg-[#0B1F3A] hover:bg-[#C8A24A] text-white text-xs font-semibold rounded-lg shadow-sm cursor-pointer"
                 >
-                  {isRtl ? 'تسجيل الملف' : 'Authorize File'}
+                  {editingCaseId 
+                    ? (isRtl ? 'حفظ التعديلات' : 'Save Changes') 
+                    : (isRtl ? 'تسجيل الملف' : 'Authorize File')}
                 </button>
               </div>
             </form>
@@ -671,6 +774,14 @@ export default function CaseManagement({ isRtl, onAddLog }: CaseManagementProps)
             </form>
           </div>
         </div>
+      )}
+
+      {printCaseItem && (
+        <PrintCaseModal 
+          caseItem={printCaseItem}
+          isRtl={isRtl}
+          onClose={() => setPrintCaseItem(null)}
+        />
       )}
     </div>
   );
