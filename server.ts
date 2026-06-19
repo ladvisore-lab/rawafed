@@ -7,7 +7,7 @@ import express from "express";
 import path from "path";
 import { fileURLToPath } from "url";
 import { createServer as createViteServer } from "vite";
-import { GoogleGenAI } from "@google/genai";
+import { GoogleGenAI, Type } from "@google/genai";
 import dotenv from "dotenv";
 import { 
   INITIAL_CASES, 
@@ -471,26 +471,47 @@ ${customInstructions || "لا توجد شروط خاصة، قم بصياغة ا�
 app.post("/api/ai/review-document", async (req, res) => {
   const { fileName, fileContent } = req.body;
   
-  const systemInstructionReview = `أنت كبير مدققي العقود ومستشار تقييم المخاطر القانونية بمحكمة النقض وهيئة المستشارين المصرية.
-مهمتك استلام نص المستند أو العقد المرفوع من العميل، وتحليله تحليلاً عميقاً بناءً على القوانين المصرية.
-صغ فحصك في قالب JSON منظم يحتوي بدقة على المفاتيح التالية باللغة العربية:
-1. "riskLevel": درجة الخطورة ككلمة واحدة (منخفضة، متوسطة، عالية)
-2. "compliance": مدى التوافق مع مواد وتشريعات القانون المصري في جملة
-3. "risks": مصفوفة (Array) من المخاطر القانونية التي تم رصدها (3 نقاط على الأقل)
-4. "recommendations": مصفوفة (Array) من التوصيات وصياغة البنود البديلة المفضلة لحمايته
-5. "overallScore": تقييم العقد الإجمالي كنسبة مئوية (رقم بدون % مثل 85)
-
-أجب فقط بالصيغة الـ JSON المنظفة وبدون علامات تخفيض (markdown block) إن أمكن لتحليلها برمجياً.`;
+  const systemInstructionReview = `أنت كبير مدققي العقود ومستشار تقييم المخاطر القانونية بمحكمة النقض وهيئة المستشارين المصرية المعنية بالقانون المدني وقانون العمل وقانون الشركات وقانون الإجراءات المصري.
+مهمتك استلام نص المستند أو العقد المرفوع من العميل، وتحليله تحليلاً عميقاً وحصيفاً بناءً على القوانين المصرية الدستورية، المدنية، والجنائية والعمالية والاستثمارية.
+صغ فحصك بدقة بناءً على المفاصل والأركان ومواد القانون المصري.`;
 
   if (ai && fileContent) {
     try {
       const response = await ai.models.generateContent({
         model: "gemini-3.5-flash",
-        contents: `الرجاء فحص العقد التالي المسمى: ${fileName}\n\nنص ومضمون العقد:\n${fileContent}`,
+        contents: `الرجاء فحص العقد التالي وعنونته: ${fileName}\n\nنص ومضمون العقد:\n${fileContent}`,
         config: {
           systemInstruction: systemInstructionReview,
           responseMimeType: "application/json",
           temperature: 0.2,
+          responseSchema: {
+            type: Type.OBJECT,
+            properties: {
+              riskLevel: {
+                type: Type.STRING,
+                description: "درجة خطورة البند ككلمة واحدة فقط بالعربية: عالية أو متوسطة أو منخفضة"
+              },
+              compliance: {
+                type: Type.STRING,
+                description: "تقييم امتثال بنود العقد الحالي لقوانين وتشريعات جمهورية مصر العربية في جملة مفصلة واحدة."
+              },
+              risks: {
+                type: Type.ARRAY,
+                items: { type: Type.STRING },
+                description: "مصفوفة تحتوي على 3 مخاطر قانونية أو ثغرات تعاقدية دقيقة على الأقل تم رصدها في صلب الصياغة مع ذكر ارتكازها للمواد الحاكمة من قوانين مصر."
+              },
+              recommendations: {
+                type: Type.ARRAY,
+                items: { type: Type.STRING },
+                description: "مصفوفة تحتوي على تعديلات وصياغات احترازية قانونية ناصعة وبدائل بنود لحماية المتعاقد."
+              },
+              overallScore: {
+                type: Type.INTEGER,
+                description: "رقم من 0 لـ 100 يعبر عن درجة جودة وثقة وتكامل وأمان صياغة هذا العقد بقانون مصر."
+              }
+            },
+            required: ["riskLevel", "compliance", "risks", "recommendations", "overallScore"]
+          }
         }
       });
       
